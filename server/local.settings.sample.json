@@ -1,0 +1,24 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "AzureWebJobsStorage": "",
+
+    "TENANT_ID": "（Entra のディレクトリ(テナント) ID）",
+    "API_CLIENT_ID": "（Entra のアプリケーション(クライアント) ID）",
+
+    "MIST_API_HOST": "api.ac2.mist.com",
+    "MIST_ORG_ID": "（Mist の Org ID）",
+    "MIST_SDK_TOKEN": "（Mist の Mobile SDK シークレット）",
+    "MIST_API_TOKEN": "（Mist の閲覧専用 API トークン）",
+    "EMPLOYEE_COUNT": "20",
+    "MIST_SITE_IDS": "（任意。許可するサイト ID をカンマ区切り。空なら制限なし）",
+
+    "DEPARTMENTS": "（任意。部署ごとの出社率用。例：営業:5,技術:6,総務:2）",
+    "TEAMS_WEBHOOK_URL": "（任意。Teams のワークフロー「Webhook 要求を受信したとき」の URL）",
+    "ASSET_WATCH_SITE_ID": "（任意。備品の持ち出しを見張るサイト ID）",
+    "ASSET_WATCH_MAP_ID": "（任意。見張るフロアのマップ ID）",
+    "ASSET_WATCH_FLOOR_NAME": "3F フロア",
+    "ASSET_NOTIFY_TO": "（任意。持ち出し・棚卸しの通知先 UPN。ワークフロー側で使う）"
+  }
+}

@@ -1,0 +1,12 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+*.jks
+*.base64.txt
+server/node_modules/
+server/local.settings.json
+
+# 自分の環境の値（ひな形は config.sample.properties）
+config.properties

@@ -1,0 +1,77 @@
+# Android アプリをビルドして、Firebase App Distribution でテスターに配信する
+name: Android build & distribute
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'config.sample.properties', 'build.gradle.kts', 'settings.gradle.kts', 'gradle/**', '.github/workflows/android.yml']
+  # PR ではビルドの確認だけ行う（テスターへの配信はしない）
+  pull_request:
+    paths: ['app/**', 'config.sample.properties', 'build.gradle.kts', 'settings.gradle.kts', 'gradle/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: 'テスターに表示するリリースノート'
+        required: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      # 自分の環境の値は GitHub の Settings > Secrets and variables > Actions > Variables に入れる
+      # （config.properties は Git に入れないので、クラウドのビルドではここから渡す）
+      MS_CLIENT_ID: ${{ vars.MS_CLIENT_ID }}
+      MS_TENANT_ID: ${{ vars.MS_TENANT_ID }}
+      MS_SIGNATURE_HASH: ${{ vars.MS_SIGNATURE_HASH }}
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # SDK のライセンス同意だけ行う。必要なプラットフォーム（compileSdk 37）は Gradle が自動で取得する
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: 署名鍵を復元
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "::warning::Secret ANDROID_KEYSTORE_BASE64 がないので、デバッグ鍵で署名します"; exit 0; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: ビルド（署名つき APK）
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-release-${{ github.run_number }}
+          path: app/build/outputs/apk/release/app-release.apk
+
+      - name: Firebase App Distribution に配信
+        if: github.event_name != 'pull_request'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+          NOTES: ${{ github.event.inputs.notes || github.event.head_commit.message }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ] || [ -z "$FIREBASE_APP_ID" ]; then
+            echo "Firebase の設定がないので配信はスキップします（APK は Artifacts からダウンロードできます）"; exit 0
+          fi
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@latest appdistribution:distribute app/build/outputs/apk/release/app-release.apk \
+            --app "$FIREBASE_APP_ID" --groups testers --release-notes "${NOTES:-build ${BUILD_NUMBER}}"

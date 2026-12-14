@@ -1,0 +1,18 @@
+{
+  "name": "mist-location-demo-api",
+  "version": "1.0.0",
+  "description": "位置情報デモアプリ用の中継 API（Microsoft サインインを確認して Mist の情報を返す）",
+  "type": "module",
+  "main": "src/functions/*.js",
+  "scripts": {
+    "start": "func start",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.17.1",
+    "jose": "^6.2.19"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
