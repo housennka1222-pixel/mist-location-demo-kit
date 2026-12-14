@@ -1,7 +1,8 @@
 // GET /api/config
 // サインイン済みの社員に、Mist SDK の接続情報を渡す。
 import { app } from '@azure/functions';
-import { verifyRequest, AuthError } from '../lib/auth.js';
+import { verifyRequest } from '../lib/auth.js';
+import { errorResponse } from '../lib/http.js';
 
 app.http('config', {
   methods: ['GET'],
@@ -25,19 +26,3 @@ app.http('config', {
     }
   },
 });
-
-export function errorResponse(e, context) {
-  if (e instanceof AuthError) return { status: e.status, jsonBody: { error: e.message } };
-  context.error(e);
-  return { status: 500, jsonBody: { error: 'サーバーでエラーが発生しました' } };
-}
-
-/** Mist API 由来のエラーを、アプリに分かる形にする。該当しなければ null */
-export function mistErrorResponse(e, context) {
-  if ((e.status === 401 || e.status === 403) && e.message?.startsWith('Mist API')) {
-    context.error(e);
-    return { status: 502, jsonBody: { error: 'サーバーの Mist API トークンが無効か、権限がありません' } };
-  }
-  if (e.status === 429) return { status: 503, jsonBody: { error: 'Mist API の呼び出し上限に達しました。少し待ってください' } };
-  return null;
-}

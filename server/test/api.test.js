@@ -151,3 +151,9 @@ test('朝の棚卸し：見えている台数と所在不明を Webhook に送�
   assert.equal(webhookBodies[0].kind, 'inventory');
   assert.equal(webhookBodies[0].attachments[0].content.body[0].text, '朝の棚卸し：2 / 3 台の場所を確認');
 });
+
+test('すべての関数モジュールが読み込める（import の切れ・構文エラーの検出）', async () => {
+  for (const f of ['assetWatch', 'config', 'floor', 'notify', 'usage']) {
+    await import(`../src/functions/${f}.js`);
+  }
+});

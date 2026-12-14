@@ -92,7 +92,7 @@ class MainActivity : AppCompatActivity(), MistLocationController.Listener, Teams
         setContentView(binding.root)
         SystemBars.fit(binding.root)
 
-        // 撮影中に画面が消えないようにする
+        // 位置を見ながら歩き回る使い方なので、画面を消さない
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         settingsStore = DemoSettings(this)
@@ -403,7 +403,7 @@ class MainActivity : AppCompatActivity(), MistLocationController.Listener, Teams
         activeZones.add(zoneName)
         renderZone()
         addZoneLog("入室", zoneName)
-        // 入ったことはいつも同じ文言で知らせる（パワポの吹き出し「「会議室A」に入りました」と同じ）
+        // 入室はいつも同じ文言で知らせる（「「会議室A」に入りました」）
         if (settings.notifyOnZone) Notifier.notify(this, getString(R.string.app_name), "「$zoneName」に入りました")
         updateTeamsStatus(zoneName)
 
@@ -466,7 +466,7 @@ class MainActivity : AppCompatActivity(), MistLocationController.Listener, Teams
     }
 
     private fun notifyMeetingLocally(meeting: TeamsCalendar.Meeting, room: String, material: String?) {
-        val uri = (material ?: meeting.joinUrl)?.let { Uri.parse(it) }
+        val uri = Links.webUri(material ?: meeting.joinUrl)
         Notifier.notify(this, "会議「${meeting.subject}」",
             "${hhmm.format(Date(meeting.start))}〜${hhmm.format(Date(meeting.end))}　$room\n" +
                 (if (material != null) "会議の資料をお届けします。" else "タップして Teams 会議に参加"), uri)
@@ -481,9 +481,9 @@ class MainActivity : AppCompatActivity(), MistLocationController.Listener, Teams
         }
         val join = meeting.joinUrl
         binding.btnJoin.visibility = if (join != null) View.VISIBLE else View.GONE
-        binding.btnJoin.setOnClickListener { join?.let { openUrl(Uri.parse(it)) } }
+        binding.btnJoin.setOnClickListener { Links.webUri(join)?.let(::openUrl) }
         binding.btnMaterial.visibility = if (material != null) View.VISIBLE else View.GONE
-        binding.btnMaterial.setOnClickListener { material?.let { openUrl(Uri.parse(it)) } }
+        binding.btnMaterial.setOnClickListener { Links.webUri(material)?.let(::openUrl) }
         binding.panelMeeting.visibility = View.VISIBLE
         binding.panelMeeting.alpha = 0f
         binding.panelMeeting.animate().alpha(1f).setDuration(400).start()
@@ -536,7 +536,7 @@ class MainActivity : AppCompatActivity(), MistLocationController.Listener, Teams
     }
 
     override fun onVirtualBeacon(id: String, name: String, message: String, url: String) {
-        // 同じビーコンで何度も出さない（撮影中の連発防止）
+        // 同じビーコンの通知は一定時間出さない（近くにいる間に連続で出るのを防ぐ）
         val now = System.currentTimeMillis()
         val last = lastBeaconShown[id]
         if (last != null && now - last < BEACON_COOLDOWN_MS) return
@@ -544,11 +544,12 @@ class MainActivity : AppCompatActivity(), MistLocationController.Listener, Teams
 
         val title = name.ifBlank { "お知らせ" }
         val body = message.ifBlank { "詳しくはこちら" }
-        val uri = url.takeIf { it.startsWith("http://") || it.startsWith("https://") }?.let { Uri.parse(it) }
+        val uri = Links.webUri(url)
         addZoneLog("案内", title)
         Notifier.notify(this, title, body, uri)
 
         // アプリを開いているときは画面にもカードで出す
+        if (isFinishing || isDestroyed) return
         AlertDialog.Builder(this)
             .setTitle(title)
             .setMessage(body)
@@ -576,7 +577,9 @@ class MainActivity : AppCompatActivity(), MistLocationController.Listener, Teams
         startActivity(Intent(this, AssetActivity::class.java))
     }
 
+    /** http / https だけを開く（呼び出し側で Links.webUri を通した Uri を渡す） */
     private fun openUrl(uri: Uri) {
+        if (!Links.isWebUrl(uri.toString())) return
         try {
             startActivity(Intent(Intent.ACTION_VIEW, uri))
         } catch (e: Exception) {

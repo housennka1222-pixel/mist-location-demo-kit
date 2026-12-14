@@ -1,5 +1,21 @@
 // Mist API を閲覧専用トークンで呼ぶ（トークンはサーバーの設定にだけ置き、アプリには渡さない）
 const ACTIVE_WINDOW_SEC = 10 * 60;
+// 在席者ごとに詳細を取りに行くので、同時に投げる数を絞る（Mist API の呼び出し上限への配慮）
+const DETAIL_CONCURRENCY = 5;
+
+/** items を最大 limit 件ずつ並行で fn に通し、元の順番で結果を返す */
+async function mapLimit(items, limit, fn) {
+  const results = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
 
 function host() {
   return process.env.MIST_API_HOST || 'api.ac2.mist.com';
@@ -43,23 +59,21 @@ export async function getUsage(siteId, mapId) {
   ]);
 
   const active = (clients || []).filter((c) => now - (c.last_seen || 0) <= ACTIVE_WINDOW_SEC);
-  const people = await Promise.all(
-    active.map(async (c) => {
-      let zoneIds = [];
-      const zoneSince = {};
-      try {
-        const d = await get(`/api/v1/sites/${siteId}/stats/sdkclients/${c.id}`);
-        for (const z of d.zones || []) {
-          zoneIds.push(z.id);
-          if (z.since) zoneSince[z.id] = z.since; // ゾーンに入った時刻（入退室の記録・在室時刻の表示に使う）
-        }
-      } catch {
-        // 詳細が取れない人はゾーンなしとして扱う
+  const people = await mapLimit(active, DETAIL_CONCURRENCY, async (c) => {
+    const zoneIds = [];
+    const zoneSince = {};
+    try {
+      const d = await get(`/api/v1/sites/${siteId}/stats/sdkclients/${encodeURIComponent(c.id)}`);
+      for (const z of d.zones || []) {
+        zoneIds.push(z.id);
+        if (z.since) zoneSince[z.id] = z.since; // ゾーンに入った時刻（入退室の記録・在室時刻の表示に使う）
       }
-      const name = c.name || '';
-      return { id: c.id, name, lastSeen: c.last_seen || 0, zoneIds, zoneSince, department: departmentOf(name) };
-    }),
-  );
+    } catch {
+      // 詳細が取れない人はゾーンなしとして扱う
+    }
+    const name = c.name || '';
+    return { id: c.id, name, lastSeen: c.last_seen || 0, zoneIds, zoneSince, department: departmentOf(name) };
+  });
 
   const zones = (zoneStats || []).map((z) => ({
     id: z.id,

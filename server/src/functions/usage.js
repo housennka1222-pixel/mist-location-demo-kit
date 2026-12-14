@@ -3,7 +3,7 @@
 import { app } from '@azure/functions';
 import { verifyRequest } from '../lib/auth.js';
 import { getUsage, isAllowedSite, isUuid } from '../lib/mist.js';
-import { errorResponse, mistErrorResponse } from './config.js';
+import { errorResponse, mistErrorResponse } from '../lib/http.js';
 
 app.http('usage', {
   methods: ['GET'],

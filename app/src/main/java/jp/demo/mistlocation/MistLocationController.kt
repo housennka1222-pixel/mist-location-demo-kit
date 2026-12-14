@@ -49,7 +49,8 @@ class MistLocationController(
             context = appContext,
             token = settings.token,
             orgId = settings.orgId,
-            enableLog = true,
+            // SDK の詳細ログはデバッグビルドだけ（リリースビルドでは端末のログに残さない）
+            enableLog = BuildConfig.DEBUG,
             logLevel = LogLevel.INFO,
             batteryUsage = settings.batteryUsage,
         )
