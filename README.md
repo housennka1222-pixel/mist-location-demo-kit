@@ -1,24 +1,30 @@
 # 位置情報デモ（Mist SDK / Android + Microsoft 365）
 
-Mist の BLE 屋内測位を使ったデモアプリ。Microsoft アカウントでサインインすると、そのまま使える。
+Juniper Mist の BLE 屋内測位と Microsoft 365（Entra ID・Graph・Teams）を組み合わせた、オフィス向け位置情報アプリのサンプルです。
+Android アプリと、Mist API への中継サーバー（Azure Functions）で構成されています。
 
-紹介動画の流れ（下の表）に合わせてある。
+*A sample Android app and Azure Functions backend that combine Juniper Mist BLE indoor location with Microsoft 365 (Entra ID, Graph, Teams). Bring your own Mist org and Entra ID tenant.*
 
-| 動画のシーン | アプリでの動き |
+## できること
+
+| 機能 | アプリでの動き |
 |---|---|
-| ③ 現在地がフロアマップに出る | メイン画面。マップ上の青い点・名前・軌跡、上に「現在地：○○」 |
-| ④〜⑦ 会議室に入ると入室ログ | 入った部屋が緑に光り、通知「「会議室A」に入りました」、入退室の履歴（`10:02:15　入室　会議室A`） |
-| ⑧ Teams に会議 URL | 会議室を場所にした予定があれば、［会議に参加］［資料を開く］つきの案内を Teams のチャットに送る（サーバー経由）。画面にも同じカード |
-| ⑨ Teams のステータス | 部屋に入るとステータスメッセージを「会議室A にいます」に更新（Graph / Presence.ReadWrite） |
-| ⑪ 部署ごとの出社率・会議室の使用率 | 利用状況画面。部署別の出社率、会議室の使用率、予約あり・未入室（空予約）、まもなく空く会議室（開始 15 分で解放） |
-| ⑫ 会議室ごとの出席者 | 会議室をタップ → 出席率、招待者ごとの在室／未着、［未着の人に Teams で連絡］、入退室の記録 |
-| ⑭ 備品の場所・検索・持ち出し通知 | 備品画面（Asset Visibility）。検索、マップ上の場所、移動履歴。持ち出しと毎朝の棚卸しはサーバーのタイマーが Teams に通知 |
+| 現在地の表示 | メイン画面。マップ上の青い点・名前・軌跡、上に「現在地：○○」 |
+| 入退室の記録 | 入った部屋が緑に光り、通知「「会議室A」に入りました」、入退室の履歴（`10:02:15　入室　会議室A`） |
+| 会議の案内 | 会議室を場所にした予定があれば、［会議に参加］［資料を開く］つきの案内を Teams のチャットに送る（サーバー経由）。画面にも同じカード |
+| Teams のステータス | 部屋に入るとステータスメッセージを「会議室A にいます」に更新（Graph / Presence.ReadWrite） |
+| 出社率・会議室の使用率 | 利用状況画面。部署別の出社率、会議室の使用率、予約あり・未入室（空予約）、まもなく空く会議室（開始 15 分で解放） |
+| 会議室ごとの出席者 | 会議室をタップ → 出席率、招待者ごとの在室／未着、［未着の人に Teams で連絡］、入退室の記録 |
+| 備品の場所・持ち出し通知 | 備品画面（Asset Visibility）。検索、マップ上の場所、移動履歴。持ち出しと毎朝の棚卸しはサーバーのタイマーが Teams に通知 |
 
-- エリア（vBeacon）に近づくとメッセージ・URL を通知（従来どおり）
+- エリア（vBeacon）に近づくと、Mist ポータルで登録したメッセージと URL を通知
 
 ## 自分の環境で使う（はじめに）
 
 このリポジトリには、作者の環境の ID・URL・トークンは入っていない。自分の値を次の場所に入れて使う。
+
+必要なもの：vBLE 対応の Mist AP とフロアマップを設定済みの Mist Org、Microsoft Entra ID テナント（Microsoft 365）、Azure サブスクリプション（Functions）、Android 8.0 以上の BLE 対応スマートフォン。
+
 
 1. **Mist**：Org ID、Mobile SDK シークレット、閲覧専用 API トークンを用意する
 2. **Entra ID**：アプリを登録し、`api://<クライアントID>/access_as_user` スコープを公開する。Android プラットフォームにパッケージ名 `jp.demo.mistlocation` と署名ハッシュを登録する。Graph の委任権限 `Calendars.Read` / `Place.Read.All` / `Presence.ReadWrite` を付ける
@@ -74,6 +80,15 @@ Microsoft Graph の権限：`Presence.ReadWrite`（Teams のステータス更�
 | 署名鍵（release.jks）とパスワード | 作成した PC（%USERPROFILE%\.mist-demo）と GitHub Secrets |
 | Entra のクライアント ID・テナント ID・署名ハッシュ・サーバー URL | config.properties か GitHub Variables（秘密ではないが、自分の環境の値なので Git には入れない） |
 
+## セキュリティの考え方
+
+- **Mist の API トークンはサーバーにだけ置く**。アプリには入れず、端末にも保存しない
+- **中継サーバーは Entra ID のトークンを検証する**（署名・発行元テナント・宛先・スコープ `access_as_user`）。自分のテナント以外のアカウントからの呼び出しは拒否する
+- **Mist の Mobile SDK シークレットは、サインインした社員のアプリに渡る**。測位に必要なため。SDK シークレットで Mist の設定や API は操作できないが、テナント内の誰でも取得できる前提で扱う
+- `MIST_SITE_IDS` を設定すると、アプリから問い合わせできるサイトを限定できる
+- 会議の本文や vBeacon から受け取った URL は、http / https のものだけを開く
+- 制限：備品の持ち出し検知は、前回の状態を関数のメモリに持つ。関数が再起動した直後の 1 回は検知しない。また複数インスタンスに広がると重複して通知することがある（デモ向けの割り切り）
+
 ## 中継サーバーの API
 
 | パス | 内容 |
@@ -106,3 +121,7 @@ Microsoft Graph の権限：`Presence.ReadWrite`（Teams のステータス更�
 - `show_signature_hash.bat`：この PC のデバッグ鍵の署名ハッシュを表示
 - `build_install.bat`：USB でつないだスマホにビルドしてインストール
 - 手元で設定を上書きしたいときは `local.properties` に `api.baseUrl=...` などを書く（Git には入らない）
+
+## ライセンス
+
+[LICENSE](LICENSE) を参照。

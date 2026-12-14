@@ -603,7 +603,8 @@ class TeamsCalendar(private val activity: Activity, private val listener: Listen
                 if (url.contains("safelinks.protection.outlook.com")) {
                     Uri.parse(url).getQueryParameter("url")?.let { url = it }
                 }
-                val host = Uri.parse(url).host?.lowercase(Locale.ROOT) ?: return@forEach
+                // 取り出した中身も含めて、http / https 以外は資料として扱わない
+                val host = Links.webUri(url)?.host?.lowercase(Locale.ROOT) ?: return@forEach
                 if (IGNORED_HOSTS.none { host == it || host.endsWith(".$it") }) found.add(url)
             }
             return found.toList()

@@ -4,7 +4,7 @@
 import { app } from '@azure/functions';
 import { verifyRequest } from '../lib/auth.js';
 import { isTeamsConfigured, meetingCard, postCard } from '../lib/teams.js';
-import { errorResponse } from './config.js';
+import { errorResponse } from '../lib/http.js';
 
 const str = (v, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
 

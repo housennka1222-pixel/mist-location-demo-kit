@@ -48,7 +48,7 @@ class DemoSettings(context: Context) {
     fun save(v: Values) {
         prefs.edit()
             .putString(KEY_NAME, v.displayName.trim())
-            .remove(KEY_TOKEN) // 以前のバージョンで端末に保存された値を消す
+            .remove(KEY_TOKEN) // 古い版が端末に保存していた SDK トークンと Org ID を消す（今は保存しない）
             .remove(KEY_ORG)
             .putInt(KEY_ACCURACY, v.accuracy)
             .putBoolean(KEY_TRAIL, v.showTrail)

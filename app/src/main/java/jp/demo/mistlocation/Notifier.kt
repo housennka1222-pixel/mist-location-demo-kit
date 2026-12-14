@@ -41,7 +41,7 @@ object Notifier {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
-        if (uri != null) {
+        if (uri != null && Links.isWebUrl(uri.toString())) {
             val pi = PendingIntent.getActivity(
                 context, id, Intent(Intent.ACTION_VIEW, uri),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

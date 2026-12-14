@@ -1,5 +1,6 @@
 # 中継サーバー（Azure Functions, Flex Consumption）をテストしてデプロイする
 # 認証は Azure のデプロイ センターが作った OIDC（パスワード不要）を使う。
+# PR ではテストだけ、main への push と手動実行ではテストのあとにデプロイする。
 # 必要なもの（GitHub の Settings > Secrets and variables > Actions）：
 #   Variables: AZURE_FUNCTIONAPP_NAME（関数アプリ名）。未設定ならテストだけしてデプロイはしない
 #   Secrets:   AZURE_CLIENT_ID / AZURE_TENANT_ID / AZURE_SUBSCRIPTION_ID
@@ -8,6 +9,9 @@ name: Server test & deploy
 on:
   push:
     branches: [main]
+    paths: ['server/**', '.github/workflows/server.yml']
+  # PR ではテストだけ行う（デプロイしない）
+  pull_request:
     paths: ['server/**', '.github/workflows/server.yml']
   workflow_dispatch:
 
@@ -34,14 +38,14 @@ jobs:
           npm test
           npm ci --omit=dev
       - name: Azure にログイン
-        if: env.AZURE_FUNCTIONAPP_NAME != ''
+        if: github.event_name != 'pull_request' && env.AZURE_FUNCTIONAPP_NAME != ''
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Azure Functions にデプロイ
-        if: env.AZURE_FUNCTIONAPP_NAME != ''
+        if: github.event_name != 'pull_request' && env.AZURE_FUNCTIONAPP_NAME != ''
         uses: Azure/functions-action@v1
         with:
           app-name: ${{ env.AZURE_FUNCTIONAPP_NAME }}
