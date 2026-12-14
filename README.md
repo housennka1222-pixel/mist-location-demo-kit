@@ -121,7 +121,3 @@ Microsoft Graph の権限：`Presence.ReadWrite`（Teams のステータス更�
 - `show_signature_hash.bat`：この PC のデバッグ鍵の署名ハッシュを表示
 - `build_install.bat`：USB でつないだスマホにビルドしてインストール
 - 手元で設定を上書きしたいときは `local.properties` に `api.baseUrl=...` などを書く（Git には入らない）
-
-## ライセンス
-
-[LICENSE](LICENSE) を参照。
